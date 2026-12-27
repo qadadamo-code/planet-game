@@ -335,12 +335,15 @@ function render(){
   table();
 }
 function countryCode(name){ const c = DATA && DATA.countries.find(x => x.name === name); return c && c.code; }
-function refName(h){ const m = { 'facebook.com': 'فيسبوك', 'instagram.com': 'إنستجرام', 'google.com': 'جوجل', 'linkedin.com': 'لينكدإن', 't.co': 'X (تويتر)', 'x.com': 'X (تويتر)', 'wa.me': 'واتساب', 'web.whatsapp.com': 'واتساب', 'tiktok.com': 'تيك توك', 'theplanetco.com': 'موقع Planet' }; return m[h] ? `${m[h]} <small>${h}</small>` : h === 'مباشر' ? 'مباشر <small>(كتب الرابط أو من تطبيق)</small>' : h; }
+function refName(h){ const m = { 'facebook.com': 'فيسبوك', 'instagram.com': 'إنستجرام', 'google.com': 'جوجل', 'linkedin.com': 'لينكدإن', 't.co': 'X (تويتر)', 'x.com': 'X (تويتر)', 'wa.me': 'واتساب', 'web.whatsapp.com': 'واتساب', 'tiktok.com': 'تيك توك', 'theplanetco.com': 'موقع Planet' }; return m[h] ? { html: `${esc(m[h])} <small>${esc(h)}</small>` } : h === 'مباشر' ? { html: 'مباشر <small>(كتب الرابط أو من تطبيق)</small>' } : h; }
 
 function bars(el, list, unit, maxOverride){
   if (!list.length){ el.innerHTML = '<div class="empty">لسه مفيش بيانات في الفترة دي.</div>'; return; }
   const max = maxOverride || Math.max(...list.map(x => x.n), 1);
-  el.innerHTML = list.map(x => `<div class="bar" title="${esc(x.name.replace(/<[^>]+>/g, ''))}: ${fmt(x.n)} ${unit}"><span class="nm">${x.name.includes('<small>') ? x.name : esc(x.name)}</span><span class="num">${fmt(x.n)}${x.note ? ' · ' + x.note : ''}</span><span class="trk"><span class="fill" style="width:${Math.max(1, x.n / max * 100)}%"></span></span></div>`).join('');
+  /* a name is text unless the page itself built it as { html } (refName): visitor-sent names are always escaped */
+  const label = x => x.name && typeof x.name === 'object' ? x.name.html : esc(String(x.name ?? ''));
+  const plain = x => x.name && typeof x.name === 'object' ? x.name.html.replace(/<[^>]+>/g, '') : esc(String(x.name ?? ''));
+  el.innerHTML = list.map(x => `<div class="bar" title="${plain(x)}: ${fmt(x.n)} ${unit}"><span class="nm">${label(x)}</span><span class="num">${fmt(x.n)}${x.note ? ' · ' + x.note : ''}</span><span class="trk"><span class="fill" style="width:${Math.max(1, x.n / max * 100)}%"></span></span></div>`).join('');
 }
 
 /* daily: two series, one axis, crosshair tooltip */
