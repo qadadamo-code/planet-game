@@ -12,7 +12,8 @@ const EVENT_TYPES = new Set(["exhibit", "world", "building", "office", "deliver"
 const MAX_EVENTS = 400;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "") || null;
+// angle brackets are dropped: these values are names and labels, shown later on the stats page
+const str = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[<>]/g, "").trim().slice(0, n) : "") || null;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json" } });
 
 async function rest(path: string, init: RequestInit = {}) {
