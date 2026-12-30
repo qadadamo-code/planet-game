@@ -281,4 +281,5 @@ def build(kind):
                               export_image_format='JPEG', export_image_quality=86, export_materials='EXPORT')
     print('BUILT', kind, os.path.getsize(path), 'bytes')
 
-for k in KINDS: build(k)
+if __name__ == "__main__":
+    for k in KINDS: build(k)

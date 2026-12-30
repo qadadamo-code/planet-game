@@ -38,21 +38,51 @@ if (NG) (function nextgen(){
      colour; "glow" is the glass, warm by day and lit up at night. Each one is sized to the footprint of the
      building it replaces, so streets, signs and doors keep their places. */
   const BMODELS = {}, BMATS = { body: [], brand: [], glow: [] };
-  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office'];
+  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office', 'hq', 'room_warm', 'room_clean', 'room_office', 'room_studio'];
   const bload = Promise.all(BKINDS.map(k => new Promise(res => {
     try { new THREE.GLTFLoader().load(`models/buildings/${k}.glb?v=1`, gl => { BMODELS[k] = gl.scene; res(); }, undefined, () => res()); } catch (e) { res(); }
   })));
-  window.beforePois = () => Promise.race([bload, new Promise(r => setTimeout(r, 15000))]);   // never hold the planet back more than 15 s
-  function blenderBuilding(p, ref){
-    const src = BMODELS[p.kind]; if (!src) return null;
-    const m = src.clone(true), g = new THREE.Group(); g.add(m);
-    const bc = new THREE.Color(brandColor(p));
+  // the Blender HQ replaces the old one before the planet is built (game.js reads hqModel in buildPois)
+  window.beforePois = () => Promise.race([bload, new Promise(r => setTimeout(r, 15000))]).then(() => { try { blenderHq(); } catch (e) {} });
+  function unlit(m, bc){
     m.traverse(o => { if (!o.isMesh) return;
       const layer = /brand/.test(o.name) ? 'brand' : /glow/.test(o.name) ? 'glow' : 'body', map = o.material && o.material.map;
       if (map){ map.encoding = THREE.LinearEncoding; map.anisotropy = 4; }
       const mat = layer === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xBFD9E6 })
-        : new THREE.MeshBasicMaterial({ map, color: layer === 'brand' ? bc.clone() : 0xffffff });
+        : new THREE.MeshBasicMaterial({ map, color: layer === 'brand' && bc ? bc.clone() : 0xffffff });
       mat.userData.base = mat.color.clone(); o.material = mat; o.userData.dyn = true; BMATS[layer].push(mat); });
+    return m;
+  }
+  function blenderHq(){
+    const src = BMODELS.hq; if (!src || typeof fitHeight !== 'function') return;
+    const root = unlit(src.clone(true)), holder = new THREE.Group(); holder.add(root);
+    fitHeight(root, 9.2); holder.userData.dyn = true; hqModel = holder;
+  }
+  /* interiors: the shell of every room (floor, walls, trims, the low front wall) comes from Blender, baked
+     with its own daylight and ceiling lights; the furniture of each theme stays as it was */
+  const SHELL = { resto: 'warm', cafe: 'warm', lounge: 'warm', lighthouse: 'warm', careers: 'warm', design: 'warm', academy: 'warm',
+    clinic: 'clean', kiosk: 'clean', terminal: 'clean', shop: 'clean', lab: 'clean', gallery: 'clean',
+    office: 'office', glass: 'office', war: 'office', ads: 'office', web: 'office', campaign: 'office', content: 'office',
+    video: 'studio', observatory: 'studio' };
+  if (typeof buildRoom === 'function'){
+    const _br = buildRoom;
+    buildRoom = function(p){
+      _br(p);
+      try {
+        const kind = SHELL[themeOf(p)] || 'office', src = BMODELS['room_' + kind]; if (!src) return;
+        const half = (iW - 1.8) / 2, near = (a, b) => Math.abs(a - b) < 0.02;
+        const shell = [[iW, 0.1, iD], [iW + 0.6, 0.3, iD + 0.6], [iW, 2.6, 0.15], [0.15, 2.6, iD], [iW, 0.12, 0.17], [0.17, 0.12, iD], [iW, 0.1, 0.17], [half, 0.5, 0.15]];
+        iG.children.slice().forEach(o => { const g = o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && o.geometry.parameters; if (!g) return;
+          if (shell.some(([w, h, d]) => near(g.width, w) && near(g.height, h) && near(g.depth, d))) iG.remove(o); });
+        const m = src.clone(true); m.traverse(o => { if (o.isMesh){ const map = o.material && o.material.map; if (map) map.encoding = THREE.LinearEncoding; o.material = new THREE.MeshBasicMaterial({ map }); } });
+        m.userData.ngShell = true; iG.add(m);
+      } catch (e) {}
+    };
+  }
+  function blenderBuilding(p, ref){
+    const src = BMODELS[p.kind]; if (!src) return null;
+    const m = src.clone(true), g = new THREE.Group(); g.add(m);
+    unlit(m, new THREE.Color(brandColor(p)));
     // same width as the building it replaces
     const want = new THREE.Box3().setFromObject(ref.g).getSize(V()), have = new THREE.Box3().setFromObject(m).getSize(V());
     m.scale.setScalar(Math.max(want.x, want.z) / Math.max(have.x, have.z) * 1.05);
@@ -168,6 +198,9 @@ if (NG) (function nextgen(){
     const g = new THREE.Group(); placeAt(g, hq.dir, 0);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 4.8, 8), toon(0x12153A)); mast.position.y = 10.4; g.add(mast);
     const head = new THREE.Group(); head.position.y = 15; g.add(head);
+    if (BMODELS.hq){ mast.visible = false; head.position.y = 17.5;
+      const v = V(); scene.traverse(o => { if (!o.isSprite || !o.parent) return; o.getWorldPosition(v); const alt = v.length() - R;
+        if (v.normalize().angleTo(hq.dir) * R < 4 && alt > 8 && alt < 12.5){ const up = hq.dir.clone().multiplyScalar(2.6); o.parent.worldToLocal(up.add(o.getWorldPosition(V()))); o.position.copy(up); } }); }   // HQ's name card clears the taller roof   // the Blender HQ wears its own planet on the roof: float the mark above it
     // the mark itself always faces the viewer (readable from anywhere); a ring orbits it for motion
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d'), tx = new THREE.CanvasTexture(cv);
     const paintMark = im => { x.clearRect(0, 0, 512, 512); x.fillStyle = '#0b1a2e'; x.beginPath(); x.arc(256, 256, 240, 0, 7); x.fill();
