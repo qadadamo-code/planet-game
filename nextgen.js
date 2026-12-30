@@ -81,12 +81,17 @@ if (NG) (function nextgen(){
       if (walkable(d) && clearOf(d, 7, 2.5, 2)) return d; }
     return null;
   }
-  function ribbon(){ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 140; const x = cv.getContext('2d');
-    x.fillStyle = '#0b1a2e'; x.fillRect(0, 0, 512, 140); x.strokeStyle = '#92C5B4'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 128);
-    x.fillStyle = '#d6453d'; x.beginPath(); x.arc(52, 70, 14, 0, 7); x.fill();
-    x.fillStyle = '#cfe5dd'; x.font = '800 60px "IBM Plex Sans Arabic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('عميل جديد', 280, 74);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(3.4, 0.93, 1); sp.renderOrder = 9; return sp; }
   const crm = { placed: [], stopped: [] };
+  /* the team as the company system has it (table game_team, filled from the CRM): names, titles and who is
+     on the site follow the system; photos stay the ones published on theplanetco.com/about */
+  function syncTeam(rows){
+    if (!rows || rows.length < 5 || typeof TEAM === 'undefined') return;
+    const old = new Map(TEAM.map(m => [m.id, m]));
+    const next = rows.map(r => { const m = old.get(r.id) || {}; const slug = r.name_en.toLowerCase().replace(/\s+/g, '-');
+      return { ...m, id: r.id, name: L(r.name_en, r.name_ar), title: L(r.title_en || m.title?.en || '', r.title_ar || r.title_en || ''), dept: r.dept || m.dept || '', lead: !!r.lead,
+        photo: m.photo || (typeof TEAM_PHOTOS !== 'undefined' && TEAM_PHOTOS.includes(slug) ? `img/team/${slug}.jpg` : undefined) }; });
+    TEAM.length = 0; next.forEach(m => TEAM.push(m)); crm.team = TEAM.length;
+  }
   function placeCrm(rows){
     const have = new Set(POIS.filter(p => p.client).map(p => (p.client.name.en || '').toLowerCase()));
     for (const c of rows){
@@ -102,7 +107,6 @@ if (NG) (function nextgen(){
         let best = null, bd = 1e9; for (let k = 0; k < 24; k++){ const a = k / 24 * Math.PI * 2, q = d.clone().multiplyScalar(R).addScaledVector(t1, Math.cos(a) * 6).addScaledVector(t2, Math.sin(a) * 6); const rd = roadDist(q.clone().normalize()); if (rd < bd){ bd = rd; best = q; } }
         faceToward(g, best); }
       g.updateMatrixWorld(true);
-      if (c.added_at && Date.now() - Date.parse(c.added_at) < 21 * 864e5){ const rb = ribbon(); rb.position.y = topY + 0.9; g.add(rb); }
       const sb = propAt(g, signBoard(p), built.r * 0.95 + 0.6, built.r + 1.2, -0.45); planet.add(sb); addObstacle(sb.position.clone().normalize(), 0.5);
       planet.add(g); addObstacle(d, built.r * 1.25);
       crm.placed.push({ c, g, d });
@@ -180,11 +184,12 @@ if (NG) (function nextgen(){
     const rows = [];
     const go = (list, nActive) => {
       try { placeCrm(list); } catch (e) {}
-      try { liveBoard([[String(nActive || 21), 'عميل شغّال'], [String(list.filter(r => !r.stopped).length), 'عميل جديد انضم'], ['370+', 'علامة اشتغلنا معاها']]); } catch (e) {}
+      try { liveBoard([[String(nActive || 21), 'عميل شغّال'], ['24', 'مجال خدمناه'], ['370+', 'علامة اشتغلنا معاها']]); } catch (e) {}
     };
     try {
       const sb = window.supabase.createClient(NET.url, NET.key, { auth: { persistSession: false } });
-      Promise.all([sb.from('game_crm_clients').select('*').order('added_at'), sb.from('game_live_stats').select('*')]).then(([c, s]) => {
+      Promise.all([sb.from('game_crm_clients').select('*').order('added_at'), sb.from('game_live_stats').select('*'), sb.from('game_team').select('*').order('sort')]).then(([c, s, tm]) => {
+        try { syncTeam(tm && tm.data); } catch (e) {}
         const st = {}; (s.data || []).forEach(r => st[r.key] = r.value); go(c.data || rows, st.active_clients);
       }).catch(() => go(rows));
     } catch (e) { go(rows); }
