@@ -342,13 +342,16 @@ if (NG) (function nextgen(){
       #h2-bug{top:calc(10px + env(safe-area-inset-top,0px));left:10px;padding:6px 10px;gap:8px} #h2-bug .clock{display:none} #h2-bug b{font-size:14px}
       #h2-keys{top:calc(10px + env(safe-area-inset-top,0px));right:10px;gap:5px} #h2-keys .key{width:38px;height:38px} #h2-keys .k-mid{display:none}
       #h2-mission{top:calc(60px + env(safe-area-inset-top,0px));padding:7px 14px;gap:10px;max-width:80vw} #h2-mission b{font-size:13px}
-      #h2-radar{top:calc(108px + env(safe-area-inset-top,0px));left:10px;bottom:auto;width:132px;height:132px} #h2-radar .map{inset:13px} #h2-radar .label{font-size:9px;bottom:-12px}
+      #h2-radar{top:calc(140px + env(safe-area-inset-top,0px));left:10px;bottom:auto;width:132px;height:132px} #h2-radar .map{inset:13px} #h2-radar .label{font-size:9px;bottom:-12px}
       #h2-radar .ring path{stroke-width:11}
-      #h2-stats{top:calc(114px + env(safe-area-inset-top,0px));left:152px;bottom:auto;gap:5px} #h2-stats .row{padding:4px 9px;font-size:11px}
+      #h2-stats{top:calc(146px + env(safe-area-inset-top,0px));left:152px;bottom:auto;gap:5px} #h2-stats .row{padding:4px 9px;font-size:11px}
       #h2-chan{left:auto;right:10px;bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column}
       #h2-chan button{padding:8px 10px;border-inline-start:0;border-top:1px solid rgba(146,197,180,.2);font-size:11px}
       #h2-talk{right:10px;bottom:calc(16px + env(safe-area-inset-bottom,0px))} #h2-talk .key{width:46px;height:46px}
-      .tools{top:calc(250px + env(safe-area-inset-top,0px))!important}
+      .tools{top:calc(282px + env(safe-area-inset-top,0px))!important}
+      /* phones: jump and run sit left of the call column, the hint above them both */
+      .tbtns{right:66px!important;bottom:calc(18px + env(safe-area-inset-bottom,0px))!important;gap:8px!important} .tbtns .round{width:60px;height:60px}
+      #prompt{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 150px);white-space:nowrap;font-size:14px!important}
     }
     @media (prefers-reduced-motion:reduce){#h2-bug .h2rec i{animation:none}}
     #h2-scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.03) 2px 4px);z-index:37}`;

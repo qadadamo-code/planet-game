@@ -43,7 +43,7 @@
     .p3-job a{flex:none;text-decoration:none;font-size:13px;padding:8px 11px;border-radius:8px;background:#92C5B4;color:#0c1a2b;font-weight:700}
     .p3-msg{margin-top:12px;font-size:14px;color:#ffcf6b;min-height:1em}
     #h2-talk .key.p3-ask{color:#0c1a2b;background:linear-gradient(#ffe39a,#f2c94c);font:800 11px/1.05 Alexandria,sans-serif;text-align:center}
-    @media (max-width:760px){#p3-fm{top:58px;left:10px;width:calc(100vw - 20px)}}
+    @media (max-width:760px){#p3-fm{top:calc(104px + env(safe-area-inset-top,0px));left:10px;width:calc(100vw - 20px)}}
     @media (prefers-reduced-motion:reduce){#p3-fm .rail span{animation-duration:90s}}`;
   document.head.appendChild(css);
 
