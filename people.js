@@ -1,15 +1,11 @@
-/* ---------- People, preview only (?preview=1) ----------
+/* ---------- People and cars (live for everyone) ----------
    Everyone on the planet — townspeople, staff in the rooms, visitors who chose "me, my way" — gets a real
    rigged character (Quaternius, CC0) in place of the primitive body.
    Nothing about how people move changes: every builder still makes its invisible limbs (armL, elL, legL,
    knL, head…) and every pose in the game (walk, sit, type, ride, wave) still drives them. Each frame the
    limbs' rotations are copied onto the skeleton's bones, and the model's own Idle clip runs underneath for
    the breathing. The model sits inside the body group, so turns, bobs, seats and visibility carry over. */
-const PEOPLE_NG = (() => {
-  try { const q = new URLSearchParams(location.search).get('preview');
-    if (q === '1') return true; if (q === '0') return false; return localStorage.planet_preview === '1'; } catch (e) { return false; }
-})();
-if (PEOPLE_NG) (function people(){
+(function people(){
   const KINDS = { male: ['casual', 'hoodie', 'worker', 'suit', 'farmer', 'adventurer'], female: ['woman', 'formal', 'beach', 'explorer'] };
   const ALL = [...KINDS.male, ...KINDS.female], SRC = {}, PENDING = [], RIGS = [];
   const loader = new THREE.GLTFLoader();
@@ -152,3 +148,34 @@ if (PEOPLE_NG) (function people(){
 
   window.NG_PEOPLE = { RIGS, SRC, KINDS };
 })();
+
+(function cars(){
+  /* cars: Quaternius' set (CC0), one model per car picked from its colour; the paint takes the car's colour
+     (the taxi and the police car keep theirs), the model's own wheels are the ones that spin */
+  const WAITING = [], CARS = ['sedan', 'hatch', 'sport', 'suv', 'sport2', 'taxi', 'police'], CSRC = {};
+  const cload = Promise.all(CARS.map(k => new Promise(res => { try { new THREE.GLTFLoader().load(`models/cars/${k}.glb?v=1`, gl => { CSRC[k] = gl.scene; centreWheels(gl.scene); res(); upgradeCars(); }, undefined, () => res()); } catch (e) { res(); } })));
+  // the wheels' pivots sit at the car's origin; move each to its own axle so it spins in place
+  function centreWheels(root){ root.traverse(o => { if (!o.isMesh || !/wheel/i.test(o.name)) return;
+    o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3());
+    o.geometry.translate(0, -c.y, -c.z); o.position.y += c.y; o.position.z += c.z; }); }
+  const NOPAINT = /window|grey|black|light|material/i;
+  function carModel(col){
+    const h = (col >>> 0) % 97, kind = h % 11 === 0 ? 'taxi' : h % 13 === 0 ? 'police' : ['sedan', 'hatch', 'sport', 'suv', 'sport2'][h % 5];
+    const src = CSRC[kind] || CSRC.sedan; if (!src) return null;
+    const m = src.clone(true), paint = new THREE.Color(col), tinted = kind !== 'taxi' && kind !== 'police';
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = SHADOWS;
+      if (/wheel/i.test(o.name)) o.userData.wheel = true;
+      const one = mt => { const n = mt.name || ''; let c = mt.color ? mt.color.clone() : new THREE.Color(0xffffff);
+        if (tinted && !NOPAINT.test(n)) c = /dark/i.test(n) ? paint.clone().convertSRGBToLinear().multiplyScalar(0.55) : paint.clone().convertSRGBToLinear();
+        const t = /light/i.test(n) ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshToonMaterial({ color: c, gradientMap: grad }); t.name = n; return t; };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+    // the same footprint as the car it replaces (1.62 wide), nose to +z
+    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); m.scale.setScalar(1.7 / Math.max(0.01, size.x));
+    return m;
+  }
+  if (typeof modernCarModel === 'function'){ const _mc = modernCarModel;
+    modernCarModel = function(col, stripeC){ const g = _mc(col, stripeC); if (!swapCar(g, col)) WAITING.push({ g, col }); return g; }; }
+  function swapCar(g, col){ try { const m = carModel(col); if (!m) return false; g.children.slice().forEach(o => g.remove(o)); g.add(m); return true; } catch (e) { return true; } }
+  function upgradeCars(){ for (let i = WAITING.length - 1; i >= 0; i--) if (swapCar(WAITING[i].g, WAITING[i].col)) WAITING.splice(i, 1); }
+})();
+
