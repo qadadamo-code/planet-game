@@ -1926,6 +1926,7 @@ function introDone(){
   await Promise.race([Promise.all([document.fonts.load('900 60px Orbitron'), document.fonts.load('700 50px IBM Plex Sans Arabic')]), new Promise(r => setTimeout(r, 2500))]);
   await loadModels(p => setP(p*0.55)); setP(0.6); await nextFrame();
   buildSky(); buildTerrain(); setP(0.72); await nextFrame();
+  if (window.beforePois) await window.beforePois();   // lets a later script finish loading what the buildings need
   buildPois(); buildDistrictGates(); buildRoadside(); buildRoadMarks(); buildBillboards(); setP(0.8); await nextFrame();
   buildNature(); placeVehicles(); buildStars(); buildSkyLife(); if (typeof buildWorlds === 'function') buildWorlds(); spawnTraffic(); setP(0.92); await nextFrame();
   flush(); planet.children.forEach(o => { if (o.isSprite && !signs.includes(o) && !markers.includes(o)) cullList.push(o); if (o.isSprite && o.material.map === glowTex) lampHalos.push(o); }); applyDayNight(); spawn(); updateHud(); setP(1);

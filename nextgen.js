@@ -28,13 +28,44 @@ if (NG) (function nextgen(){
     const w = THREE.MathUtils.clamp(box.max.x - box.min.x, 2.4, 3.6) * 0.82, y = top + w / 2 + 0.35;
     const back = new THREE.Mesh(RB(w + 0.3, w + 0.3, 0.22), toon(brandColor({ client })));
     back.position.set(0, y, front * 0.35); g.add(back);
-    [-w * 0.32, w * 0.32].forEach(x => { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6), toon(0x12153A)); leg.position.set(x, top + 0.3, front * 0.35 - 0.05); g.add(leg); });
+    [-w * 0.32, w * 0.32].forEach(x => { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), toon(0x12153A)); leg.position.set(x, top - 0.5, front * 0.35 - 0.05); g.add(leg); });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ map: logoTex(client) }));
     face.position.set(0, y, front * 0.35 + 0.12); face.userData.dyn = true; g.add(face);
     const rear = face.clone(); rear.rotation.y = Math.PI; rear.position.z = front * 0.35 - 0.12; rear.userData.dyn = true; g.add(rear);
   };
+  /* Blender-built buildings (models/buildings/*.glb): light, shadow and ambient occlusion are baked into
+     their textures, so they are drawn unlit. The "brand" mesh is baked in grey and tinted with the client's
+     colour; "glow" is the glass, warm by day and lit up at night. Each one is sized to the footprint of the
+     building it replaces, so streets, signs and doors keep their places. */
+  const BMODELS = {}, BMATS = { body: [], brand: [], glow: [] };
+  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office'];
+  const bload = Promise.all(BKINDS.map(k => new Promise(res => {
+    try { new THREE.GLTFLoader().load(`models/buildings/${k}.glb?v=1`, gl => { BMODELS[k] = gl.scene; res(); }, undefined, () => res()); } catch (e) { res(); }
+  })));
+  window.beforePois = () => Promise.race([bload, new Promise(r => setTimeout(r, 15000))]);   // never hold the planet back more than 15 s
+  function blenderBuilding(p, ref){
+    const src = BMODELS[p.kind]; if (!src) return null;
+    const m = src.clone(true), g = new THREE.Group(); g.add(m);
+    const bc = new THREE.Color(brandColor(p));
+    m.traverse(o => { if (!o.isMesh) return;
+      const layer = /brand/.test(o.name) ? 'brand' : /glow/.test(o.name) ? 'glow' : 'body', map = o.material && o.material.map;
+      if (map){ map.encoding = THREE.LinearEncoding; map.anisotropy = 4; }
+      const mat = layer === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xBFD9E6 })
+        : new THREE.MeshBasicMaterial({ map, color: layer === 'brand' ? bc.clone() : 0xffffff });
+      mat.userData.base = mat.color.clone(); o.material = mat; o.userData.dyn = true; BMATS[layer].push(mat); });
+    // same width as the building it replaces
+    const want = new THREE.Box3().setFromObject(ref.g).getSize(V()), have = new THREE.Box3().setFromObject(m).getSize(V());
+    m.scale.setScalar(Math.max(want.x, want.z) / Math.max(have.x, have.z) * 1.05);
+    return { g, r: ref.r };
+  }
+  // night: the baked daylight dims, the glass lights up
+  const nightLook = () => { const n = typeof isNight === 'function' && isNight();
+    BMATS.body.forEach(mt => mt.color.copy(mt.userData.base).multiplyScalar(n ? 0.42 : 1));
+    BMATS.brand.forEach(mt => mt.color.copy(mt.userData.base).multiplyScalar(n ? 0.5 : 1));
+    BMATS.glow.forEach(mt => mt.color.set(n ? 0xFFD98A : 0xBFD9E6)); };
+  const _adn = applyDayNight; applyDayNight = function(){ _adn.apply(this, arguments); try { nightLook(); } catch (e) {} };
   const _cb = clientBuilding;
-  clientBuilding = function(p){ const b = _cb(p); try { roofLogo(b.g, p.client); } catch (e) {} return b; };
+  clientBuilding = function(p){ let b = _cb(p); try { b = blenderBuilding(p, b) || b; } catch (e) {} try { roofLogo(b.g, p.client); } catch (e) {} return b; };
 
   /* ===== 2. Clients from the company system ===== */
   const hex = s => parseInt(String(s || '#4f8ad6').replace('#', ''), 16);
