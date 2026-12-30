@@ -38,7 +38,7 @@ if (NG) (function nextgen(){
      colour; "glow" is the glass, warm by day and lit up at night. Each one is sized to the footprint of the
      building it replaces, so streets, signs and doors keep their places. */
   const BMODELS = {}, BMATS = { body: [], brand: [], glow: [] };
-  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office', 'hq', 'room_warm', 'room_clean', 'room_office', 'room_studio'];
+  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office', 'hq', 'room_warm', 'room_clean', 'room_office', 'room_studio', 'car', 'plane', 'rocket', 'bus'];
   const bload = Promise.all(BKINDS.map(k => new Promise(res => {
     try { new THREE.GLTFLoader().load(`models/buildings/${k}.glb?v=1`, gl => { BMODELS[k] = gl.scene; res(); }, undefined, () => res()); } catch (e) { res(); }
   })));
@@ -96,6 +96,26 @@ if (NG) (function nextgen(){
   const _adn = applyDayNight; applyDayNight = function(){ _adn.apply(this, arguments); try { nightLook(); } catch (e) {} };
   const _cb = clientBuilding;
   clientBuilding = function(p){ let b = _cb(p); try { b = blenderBuilding(p, b) || b; } catch (e) {} try { roofLogo(b.g, p.client); } catch (e) {} return b; };
+
+  /* Blender-built vehicles (models/buildings/{car,plane,rocket,bus}.glb), baked like the buildings.
+     Each keeps the parts the game moves or swaps: wheels (they spin), the Planet mark, the rocket's flame
+     and pad, the bus's glass and signs. Everything else is replaced by the baked body. */
+  const keepPart = o => o.userData.wheel || o.isSprite || (o.material && (o.material.map || o.material === (typeof BUS_GLASS !== 'undefined' && BUS_GLASS)
+    || (o.material.isMeshBasicMaterial && o.material.color && o.material.color.getHex() === 0xBFE3F2)));   // glass: windows and the bus windscreen
+  const swapBody = (g, kind, tint) => {
+    const src = BMODELS[kind]; if (!src) return false;
+    g.children.slice().forEach(o => { if (!keepPart(o)) g.remove(o); });
+    const m = unlit(src.clone(true), tint); g.add(m); return m;
+  };
+  if (typeof modernCarModel === 'function'){ const _mc = modernCarModel;
+    modernCarModel = function(col, stripeC){ const g = _mc(col, stripeC); try { swapBody(g, 'car', new THREE.Color(col)); } catch (e) {} return g; }; }
+  if (typeof makeRocket === 'function'){ const _mr = makeRocket;
+    makeRocket = function(){ const g = _mr(); try { const m = swapBody(g, 'rocket');
+      if (m) m.traverse(o => { if (o.isMesh && /pad/.test(o.name)) o.userData.pad = true; }); } catch (e) {} return g; }; }
+  if (typeof makePlane === 'function'){ const _mp = makePlane;
+    makePlane = function(){ const g = _mp(); try { swapBody(g, 'plane'); } catch (e) {} return g; }; }
+  if (typeof makeBus === 'function'){ const _mb = makeBus;
+    makeBus = function(){ const g = _mb(); try { swapBody(g, 'bus'); } catch (e) {} return g; }; }
 
   /* ===== 2. Clients from the company system ===== */
   const hex = s => parseInt(String(s || '#4f8ad6').replace('#', ''), 16);
