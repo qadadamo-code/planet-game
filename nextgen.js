@@ -38,12 +38,12 @@ if (NG) (function nextgen(){
      colour; "glow" is the glass, warm by day and lit up at night. Each one is sized to the footprint of the
      building it replaces, so streets, signs and doors keep their places. */
   const BMODELS = {}, BMATS = { body: [], brand: [], glow: [] };
-  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office', 'hq', 'room_warm', 'room_clean', 'room_office', 'room_studio', 'car', 'plane', 'rocket', 'bus'];
+  const BKINDS = ['resto', 'clinic', 'kiosk', 'glass', 'shop', 'office', 'hq', 'room_warm', 'room_clean', 'room_office', 'room_studio', 'plane', 'rocket', 'bus'];
   const bload = Promise.all(BKINDS.map(k => new Promise(res => {
     try { new THREE.GLTFLoader().load(`models/buildings/${k}.glb?v=1`, gl => { BMODELS[k] = gl.scene; res(); }, undefined, () => res()); } catch (e) { res(); }
   })));
   // the Blender HQ replaces the old one before the planet is built (game.js reads hqModel in buildPois)
-  window.beforePois = () => Promise.race([bload, new Promise(r => setTimeout(r, 15000))]).then(() => { try { blenderHq(); } catch (e) {} });
+  window.beforePois = () => Promise.race([Promise.all([bload, cload]), new Promise(r => setTimeout(r, 15000))]).then(() => { try { blenderHq(); } catch (e) {} });
   function unlit(m, bc){
     m.traverse(o => { if (!o.isMesh) return;
       const layer = /brand/.test(o.name) ? 'brand' : /glow/.test(o.name) ? 'glow' : 'body', map = o.material && o.material.map;
@@ -107,8 +107,32 @@ if (NG) (function nextgen(){
     g.children.slice().forEach(o => { if (!keepPart(o)) g.remove(o); });
     const m = unlit(src.clone(true), tint); g.add(m); return m;
   };
+  /* cars: Quaternius' set (CC0), one model per car picked from its colour; the paint takes the car's colour
+     (the taxi and the police car keep theirs), the model's own wheels are the ones that spin */
+  const CARS = ['sedan', 'hatch', 'sport', 'suv', 'sport2', 'taxi', 'police'], CSRC = {};
+  const cload = Promise.all(CARS.map(k => new Promise(res => { try { new THREE.GLTFLoader().load(`models/cars/${k}.glb?v=1`, gl => { CSRC[k] = gl.scene; centreWheels(gl.scene); res(); }, undefined, () => res()); } catch (e) { res(); } })));
+  // the wheels' pivots sit at the car's origin; move each to its own axle so it spins in place
+  function centreWheels(root){ root.traverse(o => { if (!o.isMesh || !/wheel/i.test(o.name)) return;
+    o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3());
+    o.geometry.translate(0, -c.y, -c.z); o.position.y += c.y; o.position.z += c.z; }); }
+  const NOPAINT = /window|grey|black|light|material/i;
+  function carModel(col){
+    const h = (col >>> 0) % 97, kind = h % 11 === 0 ? 'taxi' : h % 13 === 0 ? 'police' : ['sedan', 'hatch', 'sport', 'suv', 'sport2'][h % 5];
+    const src = CSRC[kind] || CSRC.sedan; if (!src) return null;
+    const m = src.clone(true), paint = new THREE.Color(col), tinted = kind !== 'taxi' && kind !== 'police';
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = SHADOWS;
+      if (/wheel/i.test(o.name)) o.userData.wheel = true;
+      const one = mt => { const n = mt.name || ''; let c = mt.color ? mt.color.clone() : new THREE.Color(0xffffff);
+        if (tinted && !NOPAINT.test(n)) c = /dark/i.test(n) ? paint.clone().convertSRGBToLinear().multiplyScalar(0.55) : paint.clone().convertSRGBToLinear();
+        const t = /light/i.test(n) ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshToonMaterial({ color: c, gradientMap: grad }); t.name = n; return t; };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+    // the same footprint as the car it replaces (1.62 wide), nose to +z
+    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); m.scale.setScalar(1.7 / Math.max(0.01, size.x));
+    return m;
+  }
   if (typeof modernCarModel === 'function'){ const _mc = modernCarModel;
-    modernCarModel = function(col, stripeC){ const g = _mc(col, stripeC); try { swapBody(g, 'car', new THREE.Color(col)); } catch (e) {} return g; }; }
+    modernCarModel = function(col, stripeC){ const g = _mc(col, stripeC);
+      try { const m = carModel(col); if (m){ g.children.slice().forEach(o => g.remove(o)); g.add(m); } } catch (e) {} return g; }; }
   if (typeof makeRocket === 'function'){ const _mr = makeRocket;
     makeRocket = function(){ const g = _mr(); try { const m = swapBody(g, 'rocket');
       if (m) m.traverse(o => { if (o.isMesh && /pad/.test(o.name)) o.userData.pad = true; }); } catch (e) {} return g; }; }
