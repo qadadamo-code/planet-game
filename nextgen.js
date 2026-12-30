@@ -133,7 +133,7 @@ if (NG) (function nextgen(){
     const old = new Map(TEAM.map(m => [m.id, m]));
     const next = rows.map(r => { const m = old.get(r.id) || {}; const slug = r.name_en.toLowerCase().replace(/\s+/g, '-');
       return { ...m, id: r.id, name: L(r.name_en, r.name_ar), title: L(r.title_en || m.title?.en || '', r.title_ar || r.title_en || ''), dept: r.dept || m.dept || '', lead: !!r.lead,
-        photo: m.photo || (typeof TEAM_PHOTOS !== 'undefined' && TEAM_PHOTOS.includes(slug) ? `img/team/${slug}.jpg` : undefined) }; });
+        photo: m.photo || (typeof TEAM_PHOTOS !== 'undefined' && TEAM_PHOTOS.includes(slug) ? `img/team/${slug}.jpg` : undefined) || r.photo || undefined }; });
     TEAM.length = 0; next.forEach(m => TEAM.push(m)); crm.team = TEAM.length;
   }
   function placeCrm(rows){
@@ -225,6 +225,28 @@ if (NG) (function nextgen(){
     planet.add(g); spin.push(head);
   }
 
+  /* ===== the company system's public feed (Planet CRM /api/public/site-feed) =====
+     The same feed theplanetco.com reads, so the website and the planet always agree. Only public fields come
+     through (names, titles, photos, industries, logos); the "shown on site" switch on every client and team
+     profile in the CRM decides who appears. If the feed can't be read, the game tables are used as before. */
+  const FEED = 'https://planet-crm1.vercel.app/api/public/site-feed';
+  const crmFeed = () => Promise.race([
+    fetch(FEED, { mode: 'cors' }).then(r => r.ok ? r.json() : null).catch(() => null),
+    new Promise(r => setTimeout(() => r(null), 8000))]);
+  const hasAr = t => /[\u0600-\u06FF]/.test(t || '');
+  function feedTeam(feed){
+    if (!feed || !Array.isArray(feed.team)) return [];
+    return feed.team.map((m, i) => ({ id: m.id, sort: i, name_ar: m.name, name_en: m.nameEn || m.name, dept: m.department || '',
+      title_ar: m.title || '', title_en: hasAr(m.title) ? '' : (m.title || ''), photo: m.photo && m.photoUrl ? m.photoUrl : '' })).filter(r => r.id && r.name_en);
+  }
+  function feedClients(rows, feed){
+    if (!feed || !Array.isArray(feed.clients) || !feed.clients.length) return rows;
+    const byId = new Map(feed.clients.map(c => [c.id, c]));
+    // hidden or deleted in the CRM ⇒ not on the planet; stopped follows the CRM too
+    const out = rows.filter(r => byId.has(r.id)).map(r => ({ ...r, stopped: !byId.get(r.id).current }));
+    return out;
+  }
+
   function boot(){
     try { hqBeacon(); } catch (e) {}
     try { workScreens(); } catch (e) {}
@@ -235,9 +257,13 @@ if (NG) (function nextgen(){
     };
     try {
       const sb = window.supabase.createClient(NET.url, NET.key, { auth: { persistSession: false } });
-      Promise.all([sb.from('game_crm_clients').select('*').order('added_at'), sb.from('game_live_stats').select('*'), sb.from('game_team').select('*').order('sort')]).then(([c, s, tm]) => {
-        try { syncTeam(tm && tm.data); } catch (e) {}
-        const st = {}; (s.data || []).forEach(r => st[r.key] = r.value); go(c.data || rows, st.active_clients);
+      Promise.all([sb.from('game_crm_clients').select('*').order('added_at'), sb.from('game_live_stats').select('*'), sb.from('game_team').select('*').order('sort'), crmFeed()]).then(([c, s, tm, feed]) => {
+        const team = feedTeam(feed);
+        try { syncTeam(team.length >= 5 ? team : tm && tm.data); } catch (e) {}
+        const st = {}; (s.data || []).forEach(r => st[r.key] = r.value);
+        let list = c.data || rows; try { list = feedClients(list, feed); } catch (e) {}
+        const live = feed && Array.isArray(feed.clients) ? feed.clients.filter(x => x.current).length : 0;
+        go(list, live || st.active_clients);
       }).catch(() => go(rows));
     } catch (e) { go(rows); }
   }
