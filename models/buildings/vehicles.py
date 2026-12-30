@@ -83,14 +83,14 @@ def v_rocket():
         a = i / 8 * math.pi * 2; box(0.18, 0.18, 0.5, math.sin(a) * 2.05, math.cos(a) * 2.05, 0.3, 'yellow', layer='pad', bevel=0.02)
     cyl(0.85, 0.5, 0, 0, 0.3, 'navy', verts=40)                           # engine skirt
     cone(0.55, 0.75, 0.45, 0, 0, 0.15, 'chrome', verts=40)                # nozzle
-    b = cyl(0.78, 4.0, 0, 0, 0.8, 'snow', verts=48); smooth(b, 1)
+    cyl(0.78, 4.0, 0, 0, 0.8, 'snow', verts=48)
     cyl(0.8, 0.45, 0, 0, 3.2, 'blue', verts=48)                             # band
     cyl(0.8, 0.12, 0, 0, 1.4, 'orange', verts=48)
     cone(0.78, 0.0, 1.7, 0, 0, 4.8, 'orange', verts=48)                     # nose
     for i in range(3):                                                      # swept fins
         a = i / 3 * math.pi * 2; f = box(0.12, 0.95, 1.25, math.sin(a) * 0.95, math.cos(a) * 0.95, 0.4, 'blue', bevel=0.04); f.rotation_euler = (0, 0, -a)
-    cyl(0.32, 0.08, 0, -0.78, 4.1 - 0.04, 'chrome', rot=(math.radians(90), 0, 0), verts=32)   # porthole rim
-    cyl(0.25, 0.1, 0, -0.8, 4.1 - 0.05, 'portglass', rot=(math.radians(90), 0, 0), verts=32)
+    cyl(0.3, 0.05, 0, -0.77, 4.1 - 0.03, 'navy', rot=(math.radians(90), 0, 0), verts=32)   # porthole rim
+    cyl(0.23, 0.06, 0, -0.79, 4.1 - 0.03, 'portglass', rot=(math.radians(90), 0, 0), verts=32)
 
 def v_bus():
     Y, B, W = 'yellow', 'blue', 'snow'
