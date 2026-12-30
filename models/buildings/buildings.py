@@ -229,9 +229,9 @@ def reset():
     except Exception: pass
     s.cycles.samples = 96; s.cycles.use_denoising = False
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True
-    bg = w.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (0.62, 0.74, 0.92, 1); bg.inputs['Strength'].default_value = 0.9
+    bg = w.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (0.62, 0.74, 0.92, 1); bg.inputs['Strength'].default_value = 0.45
     bpy.ops.object.light_add(type='SUN', location=(0, 0, 10)); sun = bpy.context.active_object
-    sun.data.energy = 3.2; sun.data.angle = math.radians(8); sun.rotation_euler = (math.radians(48), math.radians(-12), math.radians(-35))
+    sun.data.energy = 2.3; sun.data.color = (1.0, 0.95, 0.86); sun.data.angle = math.radians(8); sun.rotation_euler = (math.radians(48), math.radians(-12), math.radians(-35))
     s.view_settings.view_transform = 'Standard'
     PARTS.clear(); M.clear(); mats()
 
