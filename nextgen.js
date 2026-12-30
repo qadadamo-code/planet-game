@@ -1,6 +1,6 @@
-/* ---------- Next look (preview only) ----------
-   Everything in this file runs only when the page is opened with ?preview=1 (it then sticks for that
-   browser until ?preview=0). The live site is untouched for everyone else.
+/* ---------- Next look (live for everyone since v41) ----------
+   Everything in this file runs for every visitor. ?preview=0 opens the classic look for that one visit,
+   a way back if something misbehaves on a device.
    What it adds:
    - a HUD in Planet ON AIR's retro-TV look laid out like an open-world game: channel bug, mission line,
      tape-deck keys, a radar whose ring of 8 arcs replaces the "0/8" count, and a channel selector
@@ -10,12 +10,8 @@
    - a heavier camera: it pulls back and widens with speed, shakes on hard landings and braking,
      and cars lean into turns and dip when braking */
 const NG = (() => {
-  try {
-    const q = new URLSearchParams(location.search);
-    if (q.get('preview') === '1') localStorage.setItem('planet_preview', '1');
-    if (q.get('preview') === '0') localStorage.removeItem('planet_preview');
-    return localStorage.getItem('planet_preview') === '1';
-  } catch (e) { return false; }
+  try { localStorage.removeItem('planet_preview'); return new URLSearchParams(location.search).get('preview') !== '0'; }
+  catch (e) { return true; }
 })();
 
 if (NG) (function nextgen(){
