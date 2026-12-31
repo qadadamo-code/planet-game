@@ -33,8 +33,9 @@ function saveProfile(nick, color){
 /* my colour as a ring under my feet — the way everyone else sees me marked */
 let myRing = null;
 function paintMyRing(){
-  if (!myRing){ myRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshBasicMaterial({ color: netColor, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-    myRing.rotation.x = -Math.PI/2; myRing.position.y = 0.06; player.add(myRing); }
+  if (!myRing){ myRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshLambertMaterial({ color: netColor, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    // lit like the ground, so the player's own shadow darkens it too (an unlit ring read as a bright line cutting through the shadow)
+    myRing.receiveShadow = true; myRing.rotation.x = -Math.PI/2; myRing.position.y = 0.06; player.add(myRing); }
   myRing.material.color.setHex(netColor);
 }
 paintMyRing();
@@ -56,8 +57,8 @@ function addPeer(id, p){
   const g = new THREE.Group();
   const body = person(peer.num, { shirt: peer.color, logo: logoTex(PLANET_C) }); body.scale.setScalar(1.15); g.add(body); peer.body = body;
   const tag = peerTag(peer); tag.position.y = 2.55; g.add(tag); peer.tag = tag;
-  const ringM = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshBasicMaterial({ color: peer.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-  ringM.rotation.x = -Math.PI/2; ringM.position.y = 0.06; g.add(ringM); peer.ring = ringM;
+  const ringM = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshLambertMaterial({ color: peer.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ringM.receiveShadow = true; ringM.rotation.x = -Math.PI/2; ringM.position.y = 0.06; g.add(ringM); peer.ring = ringM;
   g.visible = false; scene.add(g); peer.g = g;
   peers.set(id, peer); updatePeerCount();
   if (state !== 'loading') mini(lang === 'ar' ? `👋 ${t(visitorName(peer.num, peer.nick))} وصل للكوكب` : `👋 ${t(visitorName(peer.num, peer.nick))} landed on the planet`);
