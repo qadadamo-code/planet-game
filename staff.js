@@ -16,6 +16,22 @@ const ROOM_PALS = [ // wall, floor, chairs, accent — every client room gets on
 function seedOf(s){ let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 function rngOf(seed){ let a = seed || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+/* a team member's body follows their real first name (the CRM has no gender field) */
+const F_FIRST = /^(aya|ayah|amira|amera|bassant|basant|dana|shahinda|shahenda|menna|mennah|nadia|nadya|sara|sarah|nour|noor|mariam|maryam|mai|may|rana|reem|rim|salma|yasmin|yasmine|hala|hana|heba|dina|doaa|esraa|israa|fatma|fatima|aisha|eman|iman|laila|layla|lina|lama|noha|nada|nesma|nermeen|rahma|rawan|rania|shimaa|shaimaa|walaa|yara|zeina|zeinab|zainab|alaa_f|asmaa|ghada|marwa|mona|mena|habiba|jana|jomana|malak|farah|amal|hager|hagar|aliaa|sondos|tasneem|toqa|nihal|nora|nancy|mirna|marina|mary|christine|veronia|carol|sandra|monica|joy|lara|tala|leen|judy|hend|soha|samar|samira|wafaa|sabah|safaa|abeer|afaf|naglaa|ola|olla|radwa|ranya)$/i;
+const M_FIRST = /^(osama|usama|hamza|mustafa|moustafa|mostafa|taha|yahya|zakaria|zakariya|issa|musa|moussa|eissa|reda|ridha|alaa|bahaa|diaa|safa_m|morsy|ola_m)$/i;
+const F_AR = /^(آية|اية|أميرة|اميرة|بسنت|دانا|شاهندة|منة|منه|نادية|ساره|سارة|نور|مريم|مي|رنا|ريم|سلمى|ياسمين|هالة|هناء|هبة|دينا|دعاء|إسراء|اسراء|فاطمة|عائشة|إيمان|ايمان|ليلى|لينا|لمى|نهى|ندى|نسمة|رحمة|روان|رانيا|شيماء|ولاء|يارا|زينة|زينب|أسماء|اسماء|غادة|مروة|منى|حبيبة|جنى|جنا|ملك|فرح|أمل|هاجر|سندس|تسنيم|نهال|نورا|مارينا|ماري|جودي|هند|سها|سمر|سميرة|وفاء|صباح|صفاء|عبير|عفاف|نجلاء|علا|رضوى)$/;
+function isWoman(m){
+  if (!m) return false; if (m.gender) return /^f/i.test(m.gender);
+  const en = String(m.name && (m.name.en || m.name) || '').trim().split(/\s+/)[0].replace(/[^a-z]/gi, ''), ar = String(m.name && m.name.ar || '').trim().split(/\s+/)[0];
+  if (ar && F_AR.test(ar)) return true;
+  if (en && F_FIRST.test(en)) return true;
+  if (en && M_FIRST.test(en)) return false;
+  if (ar && /[ةى]$/.test(ar) && !/^(مصطفى|يحيى|موسى|عيسى|حمزة|أسامة|اسامة|طلحة|عبيدة|معاوية|عطية)$/.test(ar)) return true;
+  return false;
+}
+/* the look number person() takes for a team member: women get long hair or a bun, men short hair, glasses or a cap */
+function teamLook(m, n){ return isWoman(m) ? (n % 2 ? 3 : 5) : [0, 4, 0][n % 3]; }
+
 /* a person for a role: a random but fixed face, hair (hijab sometimes) and the role's clothes */
 function staffLook(r, outfit = {}){
   const pick = n => Math.floor(r() * n);
@@ -68,6 +84,9 @@ function freeSpot(r, avoid = []){
     if (iHost && Math.hypot(iHost.x - x, iHost.z - z) < 1.6) continue;
     if (FUN.spots.some(s => Math.hypot(s.x - x, s.z - z) < 1.4)) continue;
     if (avoid.some(([a, b]) => Math.hypot(a - x, b - z) < 1.4)) continue;
+    // never inside a chair or another person
+    if (typeof iSeats !== 'undefined' && iSeats.some(st => Math.hypot(st.x - x, (st.z ?? st.y) - z) < 0.85)) continue;
+    if (IST.list.some(st => st.g && Math.hypot(st.g.position.x - x, st.g.position.z - z) < 1.1)) continue;
     return [x, z]; }
   return null;
 }
@@ -190,7 +209,7 @@ function staffRoom(p){
     for (let i = 0; i < 2 && pool.length; i++){
       const m = pool[(seedOf(p.id) + i * 7) % pool.length]; pool.splice(pool.indexOf(m), 1);
       const sp = freeSpot(r, avoid); if (!sp) break; avoid.push(sp);
-      const n = parseInt(m.id.slice(4)) || i, g = person(n * 3, { face: faceTex(m.photo), logo: logoTex(PLANET_C) });
+      const n = parseInt(m.id.slice(4)) || i, g = person(n * 3, { face: faceTex(m.photo), look: teamLook(m, n), logo: logoTex(PLANET_C) });
       g.position.set(sp[0], 0, sp[1]); g.rotation.y = Math.atan2(-sp[0], -sp[1]); iG.add(g); blk(sp[0] - 0.28, sp[1] - 0.28, sp[0] + 0.28, sp[1] + 0.28);
       const tag = crewTag(m); tag.position.set(sp[0], 2.35, sp[1]); tag.visible = false; iG.add(tag);
       IST.list.push({ g, x: sp[0], z: sp[1], yaw: g.rotation.y, baseYaw: g.rotation.y, role: m.title, name: m.name, tag, kind: 'idle', ph: i * 2, talkable: true, team: true,

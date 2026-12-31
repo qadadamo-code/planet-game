@@ -226,7 +226,7 @@ function buildRoom(p){
   // the host who tells you about the place
   const [hx, hz, hy] = out.host || [0, -iD/2 + 1, 0]; let host;
   const mid = HOST_OF[p.id], m = mid && TEAM.find(x => x.id === mid);
-  if (m){ const n = parseInt(m.id.slice(4)); host = person(n * 3, { face: faceTex(m.photo), look: [2,5,6,7,8,9,10,14,17,19,21,22,24].includes(n) ? (n % 2 ? 3 : 5) : [0, 4, 1][n % 3], logo: logoTex(PLANET_C) }); }
+  if (m){ const n = parseInt(m.id.slice(4)); host = person(n * 3, { face: faceTex(m.photo), look: teamLook(m, n || 0), logo: logoTex(PLANET_C) }); }
   else { const c = out.client || p.client; host = person(p.i * 7 + 5, { shirt: accent, logo: logoTex(c || PLANET_C) }); }
   host.position.set(hx, 0, hz); host.rotation.y = hy; iG.add(host); blk(hx - 0.3, hz - 0.3, hx + 0.3, hz + 0.3);
   const cn = (out.client || p.client || { name: p.name }).name;
@@ -264,7 +264,7 @@ function hostTalk(){
 
 /* ---------- entering and leaving ---------- */
 function enterBuilding(p){
-  enterStamp = performance.now(); buildRoom(p); inBuilding = p; iPos.set(0, iD/2 - 0.9); iYaw = Math.PI;
+  enterStamp = performance.now(); buildRoom(p); softenRoom(iG); setTimeout(() => { if (inBuilding === p) softenRoom(iG); }, 1500); inBuilding = p; iPos.set(0, iD/2 - 0.9); iYaw = Math.PI;
   $('compass').hidden = true; clouds.visible = false; nightStars.visible = false; releaseAll();
   camera.position.copy(INT_OFF).add(new THREE.Vector3(0, 9, 10));
   mini(lang === 'ar' ? `🚪 دخلت ${t(p.name)}` : `🚪 You're inside ${t(p.name)}`);
@@ -331,6 +331,10 @@ function iPush(p, rad = 0.28){
   for (const [x0, z0, x1, z1] of iBlocks){ const cx = clamp(p.x, x0, x1), cz = clamp(p.y, z0, z1), dx = p.x - cx, dz = p.y - cz, d = Math.hypot(dx, dz);
     if (d < rad){ if (d < 1e-6){ const l = p.x - x0, r = x1 - p.x, tp = p.y - z0, bt = z1 - p.y, m = Math.min(l, r, tp, bt); if (m === l) p.x = x0 - rad; else if (m === r) p.x = x1 + rad; else if (m === tp) p.y = z0 - rad; else p.y = z1 + rad; }
       else { p.x = cx + dx / d * rad; p.y = cz + dz / d * rad; } } }
+  // the people in the room are solid too, wherever they've walked to
+  const ppl = (typeof IST !== 'undefined' && IST.list) || [];
+  for (const s of ppl){ if (!s.g || s.seated) continue; const dx = p.x - s.g.position.x, dz = p.y - s.g.position.z, d = Math.hypot(dx, dz), rr = rad + 0.26;
+    if (d < rr){ const k = d < 1e-6 ? 1 : 1 / d; p.x = s.g.position.x + (d < 1e-6 ? rr : dx * k * rr); p.y = s.g.position.z + dz * k * rr; } }
   p.x = clamp(p.x, -iW/2 + 0.35, iW/2 - 0.35); p.y = clamp(p.y, -iD/2 + 0.35, iD/2 + 0.2);
 }
 function interiorFrame(dt, now){

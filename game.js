@@ -102,6 +102,13 @@ const STYLE_FRAG = `
   #include <tonemapping_fragment>`;
 function houseStyle(s){ s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', STYLE_FRAG); }
 THREE.MeshToonMaterial.prototype.onBeforeCompile = houseStyle;
+/* indoors the lamps are close, so the hard outdoor bands crawl across walls and floors as jagged stairs:
+   rooms get the same palette on a smooth ramp */
+const gradSoft = (() => { const n = 64, a = new Uint8Array(n); for (let i=0;i<n;i++){ const x = i/(n-1); a[i] = Math.round(255 * (0.68 + 0.32 * Math.min(1, Math.max(0, (x - 0.15) / 0.7)))); }
+  const tx = new THREE.DataTexture(a, n, 1, THREE.LuminanceFormat); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true; return tx; })();
+const softCache = new Map();
+function softenRoom(root){ root.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial || o.material.gradientMap !== grad) return;
+  let m = softCache.get(o.material); if (!m){ m = o.material.clone(); m.gradientMap = gradSoft; softCache.set(o.material, m); } o.material = m; }); }
 const matCache = {};
 const toon = c => matCache[c] || (matCache[c] = new THREE.MeshToonMaterial({ color: c, gradientMap: grad }));
 const INK = new THREE.MeshBasicMaterial({ color: 0x2E3557, side: THREE.BackSide });
@@ -322,7 +329,14 @@ function animatePerson(p, walkT, waving, now){
   const u = p.userData, s = Math.sin(walkT)*0.55;
   u.legL.rotation.x = s; u.legR.rotation.x = -s; u.armL.rotation.x = -s*0.8;
   u.body.position.y = Math.abs(Math.cos(walkT))*0.04 + (walkT ? 0 : Math.sin(now*2 + u.k)*0.015);
-  if (waving){ u.armR.rotation.x = 0; u.armR.rotation.z = -2.5 + Math.sin(now*9)*0.4; } else { u.armR.rotation.z = 0; u.armR.rotation.x = s*0.8; }
+  // a greeting is one short wave when you first walk up (not an endless one), then a calm idle; it can
+  // happen again only after you've left and come back a while later
+  if (waving && !u.near && now - (u.waveAt ?? -99) > 25) u.waveAt = now;
+  u.near = !!waving;
+  const wv = now - (u.waveAt ?? -99), on = wv >= 0 && wv < 1.5;
+  if (on){ const e = Math.min(1, wv / 0.25, (1.5 - wv) / 0.3); u.armR.rotation.x = 0; u.armR.rotation.z = (-2.5 + Math.sin(wv * 11) * 0.35) * e; }
+  else { u.armR.rotation.z = walkT ? 0 : 0.06; u.armR.rotation.x = walkT ? s*0.8 : Math.sin(now * 1.3 + u.k) * 0.04; }
+  if (!walkT){ u.armL.rotation.z = -0.06; u.armL.rotation.x = Math.sin(now * 1.3 + u.k + 1) * 0.04; } else u.armL.rotation.z = 0;
 }
 function mailbox(){ const g = new THREE.Group(); const post = mesh(new THREE.CylinderGeometry(0.05,0.05,0.9,6), 0x12153A, 0); post.position.y = 0.45; g.add(post);
   const box = mesh(new THREE.BoxGeometry(0.42,0.36,0.56), 0x2E6BA9); box.position.y = 1.05; g.add(box);
@@ -1120,13 +1134,29 @@ const clouds = new THREE.Group(); scene.add(clouds);
 const birds = [];
 const extraPlanes = [];
 let plane = null, planeOrbit = null, sat = null, moon = null, moonOrb = null;
+/* a small gull: a white body, a head and beak, and wings with a bend and grey tips — a bird from every angle,
+   never a pair of dark dashes against the sky */
+function makeBird(){
+  const b = new THREE.Group(), white = 0xF4F7FC, grey = 0xB9C3D3, tip = 0x5A6378;
+  const body = mesh(new THREE.SphereGeometry(0.11, 10, 8), white, 0); body.scale.set(1, 0.85, 2.3); b.add(body);
+  const head = mesh(new THREE.SphereGeometry(0.075, 10, 8), white, 0); head.position.set(0, 0.05, -0.25); b.add(head);
+  const beak = mesh(new THREE.ConeGeometry(0.025, 0.09, 6), 0xF2A93B, 0); beak.rotation.x = -Math.PI / 2; beak.position.set(0, 0.04, -0.34); b.add(beak);
+  const tail = mesh(new THREE.ConeGeometry(0.07, 0.16, 4), grey, 0); tail.rotation.x = Math.PI / 2; tail.scale.set(1, 1, 0.3); tail.position.set(0, 0.01, 0.27); b.add(tail);
+  const wing = sd => { const piv = new THREE.Group(); piv.position.set(sd * 0.07, 0.04, -0.02);
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.1); sh.lineTo(0.3, -0.07); sh.lineTo(0.3, 0.08); sh.lineTo(0, 0.12); sh.lineTo(0, -0.1);
+    const inner = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }), grey, 0); inner.rotation.x = Math.PI / 2; inner.scale.x = sd; piv.add(inner);
+    const outerP = new THREE.Group(); outerP.position.x = sd * 0.3; outerP.rotation.z = sd * -0.35; piv.add(outerP);
+    const sh2 = new THREE.Shape(); sh2.moveTo(0, -0.07); sh2.lineTo(0.34, 0.02); sh2.lineTo(0.3, 0.07); sh2.lineTo(0, 0.08); sh2.lineTo(0, -0.07);
+    const outer = mesh(new THREE.ExtrudeGeometry(sh2, { depth: 0.018, bevelEnabled: false }), tip, 0); outer.rotation.x = Math.PI / 2; outer.scale.x = sd; outerP.add(outer);
+    piv.rotation.z = sd * 0.25; b.add(piv); return piv; };
+  b.userData = { wl: wing(-1), wr: wing(1) }; b.scale.setScalar(1.6); return b;
+}
 function buildSkyLife(){
   for (let i=0;i<14;i++){ const c = new THREE.Group(), n = 3 + (rnd()*3|0);
     for (let k=0;k<n;k++){ const s = mesh(new THREE.IcosahedronGeometry(1.0 + rnd()*0.9, 1), 0xffffff, 0); s.position.set((k - n/2)*1.4, rnd()*0.5, rnd()*0.8); s.scale.y = 0.75; c.add(s); }
     const d = randDir(); c.position.copy(d).multiplyScalar(R + 13 + rnd()*5); orient(c, d, rnd()*6); bake(c, clouds); }
   for (let f=0; f<4; f++){ const flock = new THREE.Group(), axis = randDir(), r = R + 9 + f*1.6;
-    for (let k=0;k<5;k++){ const b = new THREE.Group(); const wl = mesh(new THREE.BoxGeometry(0.5,0.04,0.16), 0x12153A, 0), wr = wl.clone();
-      wl.position.x = -0.24; wr.position.x = 0.24; b.add(wl, wr); b.position.set((k%2?1:-1)*Math.ceil(k/2)*0.8, 0, -Math.ceil(k/2)*0.7); b.userData = { wl, wr, ph: rnd()*6 }; flock.add(b); }
+    for (let k=0;k<5;k++){ const b = makeBird(), wl = b.userData.wl, wr = b.userData.wr; b.position.set((k%2?1:-1)*Math.ceil(k/2)*0.9, 0, Math.ceil(k/2)*0.8); b.userData.ph = rnd()*6; flock.add(b); }
     const piv = new THREE.Group(); piv.quaternion.setFromUnitVectors(Y, axis); flock.position.set(r,0,0); flock.rotation.y = 0; piv.add(flock); scene.add(piv);
     birds.push({ piv, flock, speed: 0.06 + f*0.012 }); }
   planeOrbit = new THREE.Group(); planeOrbit.rotation.set(0.9, 0, 0.4); scene.add(planeOrbit);
@@ -1595,6 +1625,20 @@ function resolve(d, solidRocks = true){
     if (ang < rr){ tmp2.copy(d).sub(o.d); tmp2.addScaledVector(o.d, -tmp2.dot(o.d)); if (tmp2.lengthSq() < 1e-10) tmp2.set(1,0,0); tmp2.normalize(); d.copy(o.d).multiplyScalar(Math.cos(rr/R)).addScaledVector(tmp2, Math.sin(rr/R)).normalize(); } }
   return d;
 }
+/* moving and standing bodies are solid too: residents, the standing NPCs, the vans and the parked cars.
+   You walk around a person (and they never end up inside you), you can't walk through a car. */
+const _dynP = new THREE.Vector3();
+function pushOut(d, od, rr){ const dt0 = d.dot(od); if (dt0 < 0.97) return; const ang = Math.acos(Math.min(1, dt0)) * R; if (ang >= rr) return;
+  tmp2.copy(d).sub(od); tmp2.addScaledVector(od, -tmp2.dot(od)); if (tmp2.lengthSq() < 1e-10) tmp2.set(1, 0, 0); tmp2.normalize();
+  d.copy(od).multiplyScalar(Math.cos(rr / R)).addScaledVector(tmp2, Math.sin(rr / R)).normalize(); }
+function resolveDyn(d, onFoot){
+  const me = onFoot ? 0.3 : 1.1;
+  if (onFoot){ for (const w of walkers) if (w.g.visible !== false) pushOut(d, _dynP.copy(w.g.position).normalize(), 0.3 + me);
+    for (const n of npcs) pushOut(d, n.getWorldPosition(_dynP).normalize(), 0.3 + me); }
+  for (const v of vehicles) pushOut(d, _dynP.copy(v.g.position).normalize(), 1.15 + me);
+  for (const rec of cars){ if (riding && rec.car === car) continue; if (!rec.car.parent || rec.car.parent === player) continue; pushOut(d, rec.car.getWorldPosition(_dynP).normalize(), 0.95 + me); }
+  return d;
+}
 function updatePlayer(dt, now){
   up.copy(pDir);
   // keep the camera heading tangent
@@ -1618,7 +1662,7 @@ function updatePlayer(dt, now){
     const stepLen = moveSpeed * dt;
     const stuck = !walkable(pDir);   // e.g. dropped into water: let them walk out instead of freezing
     const onFoot = !riding && !passenger;
-    const tryDir = dirv => { const nd = V().copy(pDir).addScaledVector(dirv, stepLen/R).normalize(); if (flying) return nd; resolve(nd, !onFoot); if (!(walkable(nd) || stuck)) return null;
+    const tryDir = dirv => { const nd = V().copy(pDir).addScaledVector(dirv, stepLen/R).normalize(); if (flying) return nd; resolve(nd, !onFoot); try { resolveDyn(nd, onFoot); } catch (e) {} if (!(walkable(nd) || stuck)) return null;
       if (onFoot){ // rocks: a gentle rise you can walk up, a steep side needs a jump, and you can't walk into one mid-air below its top
         const f = supportAt(nd), rise = f - jy;
         if (rise > 0.03){ if (!grounded){ if (rise > 0.12) return null; } else if (rise > 0.34 || rise / Math.max(1e-3, stepLen) > 1.4) return null; } }
@@ -1647,7 +1691,7 @@ function updatePlayer(dt, now){
       if (performance.now() - lastThump > 450){ lastThump = performance.now(); Sfx.land(); burst(p.g.position.clone().lerp(player.position, 0.5), 0xBFE3F2, 18, 3, 0.6); if (navigator.vibrate) navigator.vibrate(50); } }
     if (proc.legL){ proc.legL.rotation.x = proc.legR.rotation.x = -1.45; proc.knL.rotation.x = proc.knR.rotation.x = 1.4; proc.armL.rotation.x = proc.armR.rotation.x = -0.6; } }
   // the ground under us may have pushed us out of an obstacle while idle
-  if (!moved && !shipRide && !passenger) resolve(pDir, riding);
+  if (!moved && !shipRide && !passenger){ resolve(pDir, riding); try { resolveDyn(pDir, !riding); } catch (e) {} }
   up.copy(pDir); pFwd.addScaledVector(up, -pFwd.dot(up)).normalize();
   { const tr = dt > 0 ? Math.atan2(tmp2.crossVectors(prevFwd, pFwd).dot(up), prevFwd.dot(pFwd)) / dt : 0; turnRate += (tr - turnRate) * (1 - Math.exp(-10*dt)); prevFwd.copy(pFwd); }
   animSpeed = THREE.MathUtils.lerp(animSpeed, moved/dt, 1 - Math.exp(-12*dt));
@@ -1765,7 +1809,7 @@ function frame(now){
   clouds.rotation.y += dt*0.008; clouds.rotation.x += dt*0.002;
   if (planeOrbit) planeOrbit.rotation.y += dt*0.13; for (const e of extraPlanes) e.orb.rotation.y += dt*e.sp;
   if (sat) sat.userData.orb.rotation.y -= dt*0.05;
-  for (const b of birds){ b.piv.rotateY(dt*b.speed); b.flock.children.forEach(x => { const f = Math.sin(ts*8 + x.userData.ph)*0.5; x.userData.wl.rotation.z = f; x.userData.wr.rotation.z = -f; }); }
+  for (const b of birds){ b.piv.rotateY(dt*b.speed); b.flock.children.forEach(x => { const f = 0.25 + Math.sin(ts*6 + x.userData.ph)*0.45; x.userData.wl.rotation.z = -f; x.userData.wr.rotation.z = f; }); }
   for (const s of spinners) s.rotation.y += dt*0.8;
   for (const sp of sprays){ const a = sp.geometry.attributes.position, u = sp.userData; for (let i=0;i<u.ph.length;i++){ const p = (u.ph[i] + ts*0.6) % 1; const r = p*1.5; a.setXYZ(i, Math.cos(u.ang[i])*r, 2.2*p - 3.4*p*p + 0.2, Math.sin(u.ang[i])*r); } a.needsUpdate = true; }
   markers.forEach((m,i) => { if (m.userData.basePos) m.position.copy(m.userData.basePos).addScaledVector(m.userData.up, Math.sin(ts*2.4 + i)*0.18); });

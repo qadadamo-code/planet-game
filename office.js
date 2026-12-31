@@ -206,7 +206,7 @@ function oShelf(x0, x1, y){ const w = (x1 - x0)*OS, p = oAt((x0 + x1)/2, y);
   oBlock(x0, y - 0.18, x1, y + 0.18); }
 
 function buildOffice(){
-  officeBuilt = true; scene.add(oGroup);
+  officeBuilt = true; softenRoom(oGroup); scene.add(oGroup);
   box(PW*OS + 0.6, 0.4, PH*OS + 0.6, 0x1B2150, 0, -0.2, 0);
   for (const R of ROOMS){
     const [x0, y0, x1, y1] = R.r, w = x1 - x0, d = y1 - y0, c = P3((x0 + x1)/2, (y0 + y1)/2);
@@ -299,8 +299,8 @@ function buildOffice(){
   for (const [id, x, y] of SEATS){
     const m = TEAM.find(t2 => t2.id === id); if (!m) continue;
     if (!['emp-001','emp-005','emp-004','emp-022','emp-007','emp-015','emp-016','emp-024'].includes(id)) desk(x, y);
-    const n = parseInt(id.slice(4)), girl = [2,5,6,7,8,9,10,14,17,19,21,22,24].includes(n);
-    const p = person(n * 3, { face: faceTex(m.photo), look: girl ? (n % 2 ? 3 : 5) : [0, 4, 1][n % 3], logo: logoTex(PLANET_C) });
+    const n = parseInt(id.slice(4)) || 0;
+    const p = person(n * 3, { face: faceTex(m.photo), look: teamLook(m, n), logo: logoTex(PLANET_C) });
     p.position.copy(P3(x, y)); p.rotation.y = 0; oGroup.add(p);
     const tag = crewTag(m); tag.position.copy(P3(x, y, 2.3)); tag.visible = false; oGroup.add(tag);
     const st = STUDIO_FACE[id]; if (st) p.rotation.y = Math.atan2(st[0] - x, st[1] - y);

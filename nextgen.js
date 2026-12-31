@@ -60,7 +60,8 @@ if (NG) (function nextgen(){
     clinic: 'clean', kiosk: 'clean', terminal: 'clean', shop: 'clean', lab: 'clean', gallery: 'clean',
     office: 'office', glass: 'office', war: 'office', ads: 'office', web: 'office', campaign: 'office', content: 'office',
     video: 'studio', observatory: 'studio' };
-  if (typeof buildRoom === 'function'){
+  // the baked room shells came out grainy (bake noise, wavy floor) — rooms keep their clean modelled walls
+  if (false && typeof buildRoom === 'function'){
     const _br = buildRoom;
     buildRoom = function(p){
       _br(p);
@@ -380,7 +381,7 @@ if (NG) (function nextgen(){
       #prompt{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 150px);white-space:nowrap;font-size:14px!important}
     }
     @media (prefers-reduced-motion:reduce){#h2-bug .h2rec i{animation:none}}
-    #h2-scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.03) 2px 4px);z-index:37}`;
+    `;
   document.head.appendChild(css);
 
   const ring = n => { let s = ''; const Rr = 104, c = 110, gap = 6;
@@ -389,7 +390,6 @@ if (NG) (function nextgen(){
       s += `<path d="M ${p(a0)} A ${Rr} ${Rr} 0 0 1 ${p(a1)}" stroke="${i < n ? '#92C5B4' : 'rgba(146,197,180,.18)'}" stroke-width="9" fill="none"${i < n ? ' filter="url(#h2gl)"' : ''}/>`; }
     return `<defs><filter id="h2gl"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${s}`; };
   const h = document.createElement('div'); h.id = 'hud2'; h.hidden = true; h.innerHTML = `
-    <div id="h2-scan"></div>
     <div id="h2-bug" class="h2f"><b>Planet</b><span class="h2rec mono"><i></i>REC</span><span class="clock mono"></span></div>
     <div id="h2-mission" class="h2f"><span class="ch mono"></span><span class="ar">${ic('nav', 16)}</span><b></b><span class="d mono"></span></div>
     <div id="h2-keys"><button class="key lang" data-k="lang" type="button"></button><button class="key" data-k="snd" type="button" aria-label="Sound"></button><button class="key k-mid" data-k="voicebtn" type="button" aria-label="Voice">${ic('mic')}</button><button class="key k-mid" data-k="dn" type="button" aria-label="Day / night"></button><button class="key k-mid" data-k="photobtn" type="button" aria-label="Photo">${ic('cam')}</button><button class="key" data-k="jbtn" type="button" aria-label="Menu">${ic('menu')}</button></div>
