@@ -9,7 +9,7 @@
   const KINDS = { male: ['casual', 'hoodie', 'worker', 'suit', 'farmer', 'adventurer'], female: ['woman', 'formal', 'beach', 'explorer'] };
   const ALL = [...KINDS.male, ...KINDS.female], SRC = {}, PENDING = [], RIGS = [];
   const loader = new THREE.GLTFLoader();
-  ALL.forEach(k => loader.load(`models/people/${k}.glb?v=1`, gl => { SRC[k] = gl;
+  if (!window.CHIBI) ALL.forEach(k => loader.load(`models/people/${k}.glb?v=1`, gl => { SRC[k] = gl;
     for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].spec.model === k){ const p = PENDING.splice(i, 1)[0]; try { attach(p.body, p.spec, p.drv); } catch (e) {} } }, undefined, () => {}));
 
   const TMPQ = new THREE.Quaternion(), TMPQ2 = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3();
@@ -128,7 +128,13 @@
         const spec = { model: pickOf(female ? KINDS.female : KINDS.male, k * 3 + (opt.face ? 1 : 0)), neckY: 1.2, hijab: look === 2,
           skin: pickOf(typeof SKIN !== 'undefined' ? SKIN : [0xF1C9A5], k * 7 + 1), hair: pickOf(typeof HAIR !== 'undefined' ? HAIR : [0x2B1B12], k * 7 + 2),
           scarf: pickOf([0x2E6BA9, 0x8E6BC2, 0xE9A0B8, 0x3E8E7E, 0x12153A, 0xF2C94C], k * 7 + 5), face: opt.face, logo: opt.logo };
-        attach(u.body, spec, u);
+        if (window.CHIBI){ const sh = opt.shirt ?? pickOf(typeof SHIRT !== 'undefined' ? SHIRT : [0x2E6BA9], k * 7);
+          const LOOKS = ['short', 'cap', 'hijab', 'long', 'glasses', 'bun'];
+          CHIBI.build(u.body, { female, hijab: look === 2, look: LOOKS[look] || 'short', skin: spec.skin, hair: spec.hair, scarf: spec.scarf, face: opt.face, logo: opt.logo,
+            shirt: sh, pants: pickOf([0x23284D, 0x3A3F55, 0x5B4636, 0x2E3557, 0x6B7A8F], k * 5 + 3), shoes: pickOf([0x2B2F3A, 0xF4F7FC, 0x6B4227, 0xE76F51], k * 3 + 1),
+            skirt: female && look !== 2 && k % 3 === 0, dress: look === 2 && k % 2 === 0, longSleeve: look === 2 || k % 4 === 1, top: ['tee', 'hoodie', 'tee', 'jacket', 'suit', 'tee'][(k * 5 + 2) % 6],
+            capC: pickOf([0x2E6BA9, 0xE76F51, 0x12153A, 0xF2C94C], k) }, u); }
+        else attach(u.body, spec, u);
       } catch (e) {}
       return p; }; }
 
@@ -142,7 +148,10 @@
         const byTop = female ? ['woman', 'beach', 'explorer', 'formal', 'formal', 'woman'] : ['casual', 'hoodie', 'adventurer', 'casual', 'suit', 'worker'];
         const spec = { model: byTop[o.top] || (female ? 'woman' : 'casual'), neckY: 1.3, hijab,
           skin: AV_SKIN[o.skin], hair: AV_HAIRC[o.hairC], scarf: AV_CLOTH[o.scarf] };
-        attach(ret.body, spec, drv);
+        if (window.CHIBI){ const TOPS = ['tee', 'hoodie', 'jacket', 'tee', 'suit', 'tee'], LK = { 0: 'short', 1: 'short', 2: 'long', 3: 'bun', 4: 'long', 5: 'short' };
+          CHIBI.build(ret.body, { female, hijab, look: hijab ? 'hijab' : (LK[o.hair] || 'short'), skin: AV_SKIN[o.skin], hair: AV_HAIRC[o.hairC], scarf: AV_CLOTH[o.scarf],
+            shirt: o.topHex ?? AV_CLOTH[o.topC], pants: o.pantsHex ?? AV_CLOTH[o.pants], shoes: AV_CLOTH[o.shoes], dress: o.top === 3, longSleeve: o.top !== 0 && o.top !== 5, top: TOPS[o.top] || 'tee' }, drv); }
+        else attach(ret.body, spec, drv);
       } catch (e) {}
       return ret; }; }
 
